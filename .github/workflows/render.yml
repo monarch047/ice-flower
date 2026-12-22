@@ -1,0 +1,94 @@
+name: Render Ice Flower Video
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ice_flower.py"
+      - "audio.py"
+      - "requirements.txt"
+      - ".github/workflows/render.yml"
+  workflow_dispatch:
+    inputs:
+      width:
+        description: "Video width (px)"
+        required: false
+        default: "720"
+      height:
+        description: "Video height (px)"
+        required: false
+        default: "1280"
+      fps:
+        description: "Frames per second"
+        required: false
+        default: "30"
+      duration:
+        description: "Duration (seconds)"
+        required: false
+        default: "16.5"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install FFmpeg & fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Synthesize ambient crystalline soundtrack
+        run: |
+          DUR="${{ inputs.duration || '16.5' }}"
+          python audio.py --duration "$DUR" --out out/ice_flower_audio.wav
+
+      - name: Render full MP4 video
+        run: |
+          W="${{ inputs.width || '720' }}"
+          H="${{ inputs.height || '1280' }}"
+          FPS="${{ inputs.fps || '30' }}"
+          DUR="${{ inputs.duration || '16.5' }}"
+          python ice_flower.py \
+            --width "$W" \
+            --height "$H" \
+            --fps "$FPS" \
+            --duration "$DUR" \
+            --audio out/ice_flower_audio.wav \
+            --out out/ice_flower.mp4
+
+      - name: Render preview keyframes
+        run: |
+          W="${{ inputs.width || '720' }}"
+          H="${{ inputs.height || '1280' }}"
+          DUR="${{ inputs.duration || '16.5' }}"
+          python ice_flower.py \
+            --width "$W" \
+            --height "$H" \
+            --duration "$DUR" \
+            --preview-dir out/previews \
+            --preview-times "1.1,4.8,8.6,12.1,15.2"
+
+      - name: Upload rendered video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ice-flower-video
+          path: |
+            out/ice_flower.mp4
+            out/previews/*.png
+          retention-days: 30
